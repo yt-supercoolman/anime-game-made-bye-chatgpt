@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Anime Slash Demo</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    html, body { margin: 0; padding: 0; background: #0b0f1a; color: #fff; font-family: system-ui; }
+    canvas { display: block; margin: 0 auto; background: linear-gradient(#12183a, #090c1d); }
+    .ui { text-align: center; padding: 8px; }
+  </style>
+</head>
+<body>
+  <div class="ui">⚔️ Anime Slash Demo — WASD to move, Space to attack</div>
+  <canvas id="game" width="800" height="450"></canvas>
+
+  <script>
+    /**********************
+     *  MINI CUSTOM ENGINE
+     **********************/
+    const Engine = (() => {
+      const entities = [];
+      let last = 0;
+
+      function add(entity) { entities.push(entity); return entity; }
+      function update(dt) { for (const e of entities) e.update?.(dt); }
+      function draw(ctx) { ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height); for (const e of entities) e.draw?.(ctx); }
+
+      function loop(ts) {
+        const dt = (ts - last) / 1000; last = ts;
+        update(dt); draw(ctx); requestAnimationFrame(loop);
+      }
+
+      return { add, start: () => requestAnimationFrame(loop) };
+    })();
+
+    /**********************
+     * INPUT
+     **********************/
+    const Keys = {};
+    addEventListener('keydown', e => Keys[e.key.toLowerCase()] = true);
+    addEventListener('keyup', e => Keys[e.key.toLowerCase()] = false);
+
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+
+    /**********************
+     * PLAYER
+     **********************/
+    const player = Engine.add({
+      x: 380, y: 210, r: 18, dir: 1, attacking: 0,
+      update(dt) {
+        const speed = 220;
+        if (Keys['a']) { this.x -= speed*dt; this.dir = -1; }
+        if (Keys['d']) { this.x += speed*dt; this.dir = 1; }
+        if (Keys['w']) this.y -= speed*dt;
+        if (Keys['s']) this.y += speed*dt;
+        if (Keys[' '] && this.attacking <= 0) this.attacking = 0.25;
+        this.attacking -= dt;
+        this.x = Math.max(this.r, Math.min(canvas.width-this.r, this.x));
+        this.y = Math.max(this.r, Math.min(canvas.height-this.r, this.y));
+      },
+      draw(ctx) {
+        // body
+        ctx.fillStyle = '#ffd9ff';
+        ctx.beginPath(); ctx.arc(this.x, this.y, this.r, 0, Math.PI*2); ctx.fill();
+        // sword slash
+        if (this.attacking > 0) {
+          ctx.strokeStyle = '#8df'; ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.moveTo(this.x, this.y);
+          ctx.lineTo(this.x + this.dir*60, this.y - 20);
+          ctx.stroke();
+        }
+      }
+    });
+
+    /**********************
+     * ENEMY
+     **********************/
+    Engine.add({
+      x: 120, y: 120, r: 16, hp: 3,
+      update(dt) {
+        const dx = player.x - this.x;
+        const dy = player.y - this.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 2) { this.x += (dx/dist)*80*dt; this.y += (dy/dist)*80*dt; }
+        // hit check
+        if (player.attacking > 0 && Math.abs(dx) < 60 && Math.abs(dy) < 30) {
+          this.hp -= dt*10;
+        }
+        if (this.hp <= 0) { this.x = Math.random()*canvas.width; this.y = Math.random()*canvas.height; this.hp = 3; }
+      },
+      draw(ctx) {
+        ctx.fillStyle = '#ff7b7b';
+        ctx.beginPath(); ctx.arc(this.x, this.y, this.r, 0, Math.PI*2); ctx.fill();
+      }
+    });
+
+    Engine.start();
+  </script>
+</body>
+</html>
